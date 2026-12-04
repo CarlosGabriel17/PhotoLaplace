@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PhotoLaplace — Escáner Matemático</title>
+
+  <!-- Fuente moderna -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet" />
+
+  <!-- KaTeX para renderizado matemático -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+
+  <!-- Cropper.js para recortar la ecuación -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.js"></script>
+
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <!-- Fondo animado de fórmulas matemáticas y destellos -->
+  <div class="bg-glow bg-glow-1" aria-hidden="true"></div>
+  <div class="bg-glow bg-glow-2" aria-hidden="true"></div>
+  <canvas id="math-bg" aria-hidden="true"></canvas>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="logo">
+        <span class="badge-l">ℒ</span>
+        <div>
+          <h1>PhotoLaplace</h1>
+          <p>Transformadas de Laplace y Cálculo</p>
+        </div>
+      </div>
+      <div class="status-pill">
+        <span class="status-dot"></span>
+        <span>Motor IA + SymPy</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Tabs principales -->
+    <div class="tabs">
+      <button class="tab active" data-tab="camara" type="button">
+        <span>📷</span> Escanear Foto
+      </button>
+      <button class="tab" data-tab="manual" type="button">
+        <span>⌨️</span> Escribir Manual
+      </button>
+    </div>
+
+    <!-- SECCIÓN CÁMARA / SUBIR IMAGEN -->
+    <section id="panel-camara" class="card glass-card">
+      <div class="hero-intro">
+        <h2>Captura tu ecuación</h2>
+        <p>Toma una foto de tu libreta, pizarrón o iPad y recorta únicamente la fórmula.</p>
+      </div>
+
+      <div class="capture-actions">
+        <label class="btn btn-primary btn-lg">
+          <span class="btn-icon">📸</span>
+          <span>Tomar Foto</span>
+          <input id="input-camara" type="file" accept="image/*" capture="environment" hidden />
+        </label>
+        <label class="btn btn-secondary btn-lg">
+          <span class="btn-icon">🖼️</span>
+          <span>Galería / iPad</span>
+          <input id="input-galeria" type="file" accept="image/*" hidden />
+        </label>
+      </div>
+
+      <div class="feature-pills">
+        <span>ℒ{f(t)} Directa</span>
+        <span>ℒ⁻¹{F(s)} Inversa</span>
+        <span>√ Potencias y Básicas</span>
+      </div>
+
+      <!-- Área de recorte tipo Photomath -->
+      <div id="crop-wrapper" class="crop-wrapper hidden">
+        <p class="crop-label">Ajusta el recuadro sobre la ecuación:</p>
+        <div class="crop-box">
+          <img id="imagen-preview" alt="Vista previa" />
+        </div>
+        <div class="crop-controls">
+          <button id="btn-rotar" class="btn btn-outline" type="button">↻ Rotar 90°</button>
+          <button id="btn-cancelar-crop" class="btn btn-outline" type="button">✕ Cancelar</button>
+          <button id="btn-escanear" class="btn btn-accent" type="button">✨ Resolver Ecuación</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECCIÓN ESCRITURA MANUAL -->
+    <section id="panel-manual" class="card glass-card hidden">
+      <div class="hero-intro">
+        <h2>Ingreso manual</h2>
+        <p>Escribe tu expresión directamente o prueba uno de los ejercicios rápidos.</p>
+      </div>
+
+      <label class="field-label" for="manual-tipo">Tipo de operación:</label>
+      <select id="manual-tipo" class="input">
+        <option value="laplace_directa">Transformada de Laplace Directa ℒ{f(t)}</option>
+        <option value="laplace_inversa">Transformada de Laplace Inversa ℒ⁻¹{F(s)}</option>
+        <option value="basica">Operación Básica (+, -, *, /, √, potencias)</option>
+      </select>
+
+      <label class="field-label" for="manual-expr">Expresión matemática:</label>
+      <input
+        id="manual-expr"
+        class="input mono"
+        type="text"
+        placeholder="Ej: 4*cos(2*t)^2  ó  3*t^2 + 5*exp(2*t)"
+      />
+
+      <div class="quick-examples">
+        <span class="quick-title">Ejemplos rápidos:</span>
+        <button type="button" class="chip" data-tipo="laplace_directa" data-expr="4*cos(2*t)^2">ℒ{4 cos²(2t)}</button>
+        <button type="button" class="chip" data-tipo="laplace_directa" data-expr="3*t^2 + 5*exp(2*t) - sin(4*t)">ℒ{3t² + 5e²ᵗ - sen(4t)}</button>
+        <button type="button" class="chip" data-tipo="laplace_directa" data-expr="exp(3*t)*cos(2*t)">ℒ{e³ᵗ cos(2t)}</button>
+        <button type="button" class="chip" data-tipo="laplace_inversa" data-expr="2/(s - 3) + 4/s^3">ℒ⁻¹{2/(s-3) + 4/s³}</button>
+        <button type="button" class="chip" data-tipo="basica" data-expr="(18 + 6) * sqrt(25) / 4">Básica con √</button>
+      </div>
+
+      <button id="btn-resolver-manual" class="btn btn-accent btn-full" type="button">
+        ✨ Resolver paso a paso
+      </button>
+    </section>
+
+    <!-- LOADER -->
+    <div id="loader" class="loader glass-card hidden">
+      <div class="spinner-ring">
+        <span>ℒ</span>
+      </div>
+      <p id="loader-text">Analizando trazos y calculando pasos exactos...</p>
+    </div>
+
+    <!-- MENSAJE DE ERROR -->
+    <div id="error-box" class="error-box hidden"></div>
+
+    <!-- RESULTADOS -->
+    <section id="resultados" class="results hidden">
+      <!-- Ecuación detectada + Salvavidas editable -->
+      <div class="card glass-card animate-in">
+        <div class="card-header">
+          <h2>Ecuación reconocida</h2>
+          <span id="badge-confianza" class="badge">Alta precisión</span>
+        </div>
+        <div id="math-problema" class="math-display"></div>
+        <p id="ocr-nota" class="ocr-nota hidden"></p>
+
+        <details class="edit-salvavidas">
+          <summary>✏️ ¿La foto se leyó diferente? Corregir expresión aquí</summary>
+          <div class="edit-body">
+            <select id="edit-tipo" class="input">
+              <option value="laplace_directa">Laplace Directa ℒ{f(t)}</option>
+              <option value="laplace_inversa">Laplace Inversa ℒ⁻¹{F(s)}</option>
+              <option value="basica">Operación Básica</option>
+            </select>
+            <input id="edit-expr" class="input mono" type="text" />
+            <button id="btn-recalcular" class="btn btn-primary btn-full" type="button">
+              Recalcular solución
+            </button>
+          </div>
+        </details>
+      </div>
+
+      <!-- Solución Final -->
+      <div class="card card-solution animate-in">
+        <div class="solution-tag">RESULTADO EXACTO</div>
+        <div id="math-solucion" class="math-display solution-math"></div>
+      </div>
+
+      <!-- Pasos detallados -->
+      <div class="card glass-card animate-in">
+        <h2>Procedimiento paso a paso</h2>
+        <div id="lista-pasos" class="steps-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <script defer src="/static/app.js"></script>
+</body>
+</html>

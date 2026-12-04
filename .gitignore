@@ -1,0 +1,8 @@
+venv/
+.env
+__pycache__/
+services/__pycache__/
+api/__pycache__/
+.qodo/
+coverage/
+.vercel/
